@@ -6,9 +6,9 @@
 
 ## Overview
 
-We settle the complexity of reachability in branching VASS as Ackermann-complete.
+We settle the complexity of reachability in branching VASS as **Ackermann-complete**.
 
-The Lean development formalizes our main results:  an upper bound of $\mathcal{F}_{2d-1}$ for reachability in binary-encoded branching VASS for each fixed dimension $d \ge 2$.
+The Lean development formalizes our main results:  $\mathsf{F}_{2d-1}$ upper bound for reachability in branching VASS for each fixed dimension $d \ge 2$, under binary encoding.
 
 ## Repository layout
 
