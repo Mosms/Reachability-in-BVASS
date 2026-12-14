@@ -8,7 +8,7 @@
 
 We settle the complexity of reachability in branching VASS as **Ackermann-complete**. Our main result is an $\mathsf{F}_{2d-1}$ upper bound for reachability in branching VASS for each fixed dimension $d \ge 2$, under binary encoding. The Ackermann lower bound follows from VASS reachability, which is already Ackermann-complete [[CO21](https://arxiv.org/abs/2104.13866), [Ler21](https://arxiv.org/abs/2104.12695)].
 
-We also formalize this upper bound in Lean.
+The upper bound is formalized in Lean.
 
 ## Repository layout
 
