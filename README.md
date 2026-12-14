@@ -1,4 +1,4 @@
-# Reachability in Fixed-Dimensional Branching VASS
+# Reachability in Branching VASS
 
 ## Repository maintainer
 
