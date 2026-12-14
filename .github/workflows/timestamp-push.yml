@@ -1,0 +1,81 @@
+name: Timestamp pushed commits
+
+on:
+  push:
+    branches:
+      - '**'
+      - '!ots-evidence'
+
+permissions: {}
+
+env:
+  GIT_NO_REPLACE_OBJECTS: '1'
+
+jobs:
+  stamp:
+    if: >-
+      ${{ !github.event.deleted &&
+      (github.repository == 'SJTU-BASICS/Reachability-in-Branching-VASS' ||
+      github.repository == 'Mosms/Reachability-in-BVASS') }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      has_proofs: ${{ steps.prepare.outputs.has_commits }}
+    steps:
+      - name: Check out the pushed commit and Git history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.after }}
+          fetch-depth: 0
+      - name: Find commits introduced by this push
+        id: prepare
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: bash .github/ots/prepare-push.sh "$BEFORE" "$AFTER" "$RUNNER_TEMP/ots-commits"
+      - name: Request a proof for each commit
+        if: steps.prepare.outputs.has_commits == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ots"
+          "$RUNNER_TEMP/ots/bin/pip" install opentimestamps-client==0.8.0
+          mkdir "$RUNNER_TEMP/ots-proofs"
+          find "$RUNNER_TEMP/ots-commits" -name '*.commit' -print0 |
+            xargs -0 -r "$RUNNER_TEMP/ots/bin/ots" stamp
+          for commit in "$RUNNER_TEMP"/ots-commits/*.commit; do
+            test -s "$commit.ots"
+            mv "$commit.ots" "$RUNNER_TEMP/ots-proofs/"
+          done
+          echo 'OpenTimestamps receipts requested. Bitcoin confirmation is separate.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload receipts for publication
+        if: steps.prepare.outputs.has_commits == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: commit-timestamp-receipts
+          path: ${{ runner.temp }}/ots-proofs/*.commit.ots
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: stamp
+    if: needs.stamp.outputs.has_proofs == 'true'
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the publication script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download this run's receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" -n commit-timestamp-receipts -D "$RUNNER_TEMP/ots-proofs"
+      - name: Append receipts to the evidence branch
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: bash .github/ots/publish-push.sh "$RUNNER_TEMP/ots-proofs" "$RUNNER_TEMP/ots-index"
